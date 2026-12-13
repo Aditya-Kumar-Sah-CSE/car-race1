@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Turbo Racer - 2D Car Racing</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #101827, #202d42);
+    color: white;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 15px;
+}
+
+.game-container {
+    width: 100%;
+    max-width: 480px;
+    text-align: center;
+}
+
+h1 {
+    font-size: 32px;
+    margin-bottom: 5px;
+    color: #ffcc00;
+    letter-spacing: 2px;
+}
+
+.subtitle {
+    color: #aab7c8;
+    margin-bottom: 15px;
+    font-size: 13px;
+}
+
+.game-info {
+    display: flex;
+    justify-content: space-between;
+    background: #24344b;
+    padding: 13px 18px;
+    border-radius: 12px 12px 0 0;
+    font-weight: bold;
+}
+
+.game-info span {
+    color: #ffcc00;
+}
+
+.game-area {
+    position: relative;
+    width: 100%;
+    background: #333;
+    overflow: hidden;
+    border: 4px solid #45546b;
+    border-top: none;
+    border-bottom: none;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    height: min(65vh, 600px);
+    min-height: 350px;
+}
+
+.overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(7, 15, 28, 0.86);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    padding: 20px;
+    z-index: 5;
+}
+
+.overlay.hidden {
+    display: none;
+}
+
+.overlay h2 {
+    font-size: 34px;
+    color: #ffcc00;
+    margin-bottom: 12px;
+}
+
+.overlay p {
+    color: #d0d8e5;
+    line-height: 1.7;
+    margin-bottom: 20px;
+}
+
+button {
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
+    border-radius: 10px;
+    transition: 0.2s;
+}
+
+.main-btn {
+    background: #ffcc00;
+    color: #172033;
+    padding: 14px 30px;
+    font-size: 17px;
+}
+
+.main-btn:hover {
+    background: #ffe066;
+    transform: scale(1.04);
+}
+
+.pause-btn {
+    background: #344761;
+    color: white;
+    padding: 10px 22px;
+    font-size: 14px;
+}
+
+.pause-btn:hover {
+    background: #496383;
+}
+
+.controls {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 15px 5px;
+}
+
+.control-btn {
+    flex: 1;
+    background: #243c5a;
+    color: white;
+    padding: 16px;
+    font-size: 25px;
+    border: 2px solid #496383;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+.control-btn:active {
+    background: #ffcc00;
+    color: #172033;
+    transform: scale(0.95);
+}
+
+.instructions {
+    color: #9eafc5;
+    font-size: 12px;
+    line-height: 1.6;
+    margin-top: 5px;
+}
+
+@media (max-width: 400px) {
+    h1 {
+        font-size: 25px;
+    }
+
+    canvas {
+        min-height: 350px;
+    }
+
+    .control-btn {
+        padding: 13px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="game-container">
+
+    <h1>🏎️ TURBO RACER</h1>
+    <p class="subtitle">Dodge traffic. Break records. Become a legend!</p>
+
+    <div class="game-info">
+        <div>🏆 Score: <span id="score">0</span></div>
+        <div>⚡ Speed: <span id="speed">1</span></div>
+        <div>🚗 Passed: <span id="passed">0</span></div>
+    </div>
+
+    <div class="game-area">
+
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Start / Pause / Game Over Screen -->
+        <div class="overlay" id="overlay">
+
+            <h2 id="overlayTitle">TURBO RACER</h2>
+
+            <p id="overlayText">
+                Ready to race?<br>
+                Avoid enemy cars and survive as long as possible!<br><br>
+                ⬅️ Left Arrow &nbsp; | &nbsp; Right Arrow ➡️
+            </p>
+
+            <button class="main-btn" id="mainButton">
+                START GAME
+            </button>
+
+        </div>
+
+    </div>
+
+    <div class="controls">
+
+        <button class="control-btn" id="leftBtn">
+            ⬅️ LEFT
+        </button>
+
+        <button class="pause-btn" id="pauseBtn">
+            ⏸ PAUSE
+        </button>
+
+        <button class="control-btn" id="rightBtn">
+            RIGHT ➡️
+        </button>
+
+    </div>
+
+    <p class="instructions">
+        DESKTOP: Use ← → Arrow Keys to change lanes.<br>
+        MOBILE: Tap the LEFT and RIGHT buttons.<br>
+        Avoid other cars to increase your score!
+    </p>
+
+</div>
+
+<script>
+
+// ==========================================
+// 1. GAME SETUP
+// ==========================================
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const scoreElement = document.getElementById("score");
+const speedElement = document.getElementById("speed");
+const passedElement = document.getElementById("passed");
+
+const overlay = document.getElementById("overlay");
+const overlayTitle = document.getElementById("overlayTitle");
+const overlayText = document.getElementById("overlayText");
+const mainButton = document.getElementById("mainButton");
+const pauseButton = document.getElementById("pauseBtn");
+
+let W = 0;
+let H = 0;
+let dpr = 1;
+
+const LANE_COUNT = 3;
+
+let roadWidth = 0;
+let roadLeft = 0;
+let laneWidth = 0;
+
+let player;
+let enemies = [];
+
+let score = 0;
+let passed = 0;
+let gameSpeed = 1;
+
+let state = "ready";
+
+let roadOffset = 0;
+let spawnTimer = 0;
+let lastTime = 0;
+
+let animationId;
+
+
+// ==========================================
+// 2. RESPONSIVE CANVAS
+// ==========================================
+
+function resizeCanvas() {
+
+    const rect = canvas.getBoundingClientRect();
+
+    W = rect.width;
+    H = rect.height;
+
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    roadWidth = Math.min(W * 0.88, 420);
+    roadLeft = (W - roadWidth) / 2;
+    laneWidth = roadWidth / LANE_COUNT;
+
+    if (player) {
+        player.y = H - 100;
+        player.x = laneCenter(player.targetLane);
+    }
+
+    drawGame();
+}
+
+window.addEventListener("resize", resizeCanvas);
+
+
+// ==========================================
+// 3. LANE POSITION
+// ==========================================
+
+function laneCenter(lane) {
+    return roadLeft + laneWidth * (lane + 0.5);
+}
+
+
+// ==========================================
+// 4. PLAYER CAR
+// ==========================================
+
+function createPlayer() {
+
+    return {
+        lane: 1,
+        targetLane: 1,
+        x: laneCenter(1),
+        y: H - 100,
+        width: Math.min(42, laneWidth * 0.52),
+        height: 72
+    };
+
+}
+
+
+// ==========================================
+// 5. DRAW CAR
+// ==========================================
+
+function drawCar(x, y, width, height, color, isPlayer = false) {
+
+    ctx.save();
+
+    ctx.translate(x, y);
+
+    // Wheels
+    ctx.fillStyle = "#111";
+
+    ctx.fillRect(
+        -width / 2 - 4,
+        -height * 0.32,
+        7,
+        height * 0.23
+    );
+
+    ctx.fillRect(
+        width / 2 - 3,
+        -height * 0.32,
+        7,
+        height * 0.23
+    );
+
+    ctx.fillRect(
+        -width / 2 - 4,
+        height * 0.20,
+        7,
+        height * 0.23
+    );
+
+    ctx.fillRect(
+        width / 2 - 3,
+        height * 0.20,
+        7,
+        height * 0.23
+    );
+
+    // Main body
+    ctx.fillStyle = color;
+
+    ctx.beginPath();
+
+    ctx.roundRect(
+        -width / 2,
+        -height / 2,
+        width,
+        height,
+        8
+    );
+
+    ctx.fill();
+
+    // Front windshield
+    ctx.fillStyle = "#9de4ff";
+
+    ctx.beginPath();
+
+    ctx.roundRect(
+        -width * 0.34,
+        -height * 0.29,
+        width * 0.68,
+        height * 0.22,
+        5
+    );
+
+    ctx.fill();
+
+    // Rear windshield
+    ctx.fillStyle = "#23445c";
+
+    ctx.beginPath();
+
+    ctx.roundRect(
+        -width * 0.34,
+        height * 0.13,
+        width * 0.68,
+        height * 0.19,
+        4
+    );
+
+    ctx.fill();
+
+    // Lights
+    ctx.fillStyle = isPlayer ? "#fff2a0" : "#ff3333";
+
+    ctx.fillRect(
+        -width * 0.34,
+        -height / 2 + 3,
+        width * 0.20,
+        5
+    );
+
+    ctx.fillRect(
+        width * 0.14,
+        -height / 2 + 3,
+        width * 0.20,
+        5
+    );
+
+    ctx.restore();
+
+}
+
+
+// ==========================================
+// 6. DRAW ROAD
+// ==========================================
+
+function drawRoad() {
+
+    // Grass background
+    ctx.fillStyle = "#267c3c";
+    ctx.fillRect(0, 0, W, H);
+
+    // Road
+    ctx.fillStyle = "#34383e";
+
+    ctx.fillRect(
+        roadLeft,
+        0,
+        roadWidth,
+        H
+    );
+
+    // Road borders
+    ctx.fillStyle = "#ffffff";
+
+    ctx.fillRect(roadLeft, 0, 5, H);
+    ctx.fillRect(roadLeft + roadWidth - 5, 0, 5, H);
+
+    // Lane markings
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+
+    ctx.setLineDash([30, 25]);
+    ctx.lineDashOffset = -roadOffset;
+
+    for (let i = 1; i < LANE_COUNT; i++) {
+
+        const x = roadLeft + laneWidth * i;
+
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+
+    }
+
+    ctx.setLineDash([]);
+
+    // Roadside grass details
+    for (let i = 0; i < 12; i++) {
+
+        let y = (i * 80 + roadOffset * 1.5) % H;
+
+        ctx.fillStyle = "#f5d547";
+
+        ctx.fillRect(roadLeft - 13, y, 5, 18);
+        ctx.fillRect(roadLeft + roadWidth + 8, y, 5, 18);
+
+    }
+
+}
+
+
+// ==========================================
+// 7. ENEMY CARS
+// ==========================================
+
+const enemyColors = [
+    "#e74c3c",
+    "#3498db",
+    "#9b59b6",
+    "#f39c12",
+    "#ecf0f1",
+    "#16a085"
+];
+
+function spawnEnemy() {
+
+    // Select a random lane
+    let lane = Math.floor(Math.random() * LANE_COUNT);
+
+    // Avoid spawning directly on another nearby car
+    const blocked = enemies.some(enemy =>
+        enemy.lane === lane && enemy.y < 120
+    );
+
+    if (blocked) return;
+
+    enemies.push({
+
+        lane: lane,
+
+        x: laneCenter(lane),
+
+        y: -90,
+
+        width: Math.min(42, laneWidth * 0.52),
+
+        height: 72,
+
+        color: enemyColors[
+            Math.floor(Math.random() * enemyColors.length)
+        ],
+
+        speed: 0
+
+    });
+
+}
+
+
+// ==========================================
+// 8. MOVE PLAYER
+// ==========================================
+
+function movePlayer(direction) {
+
+    if (state !== "running") return;
+
+    player.targetLane += direction;
+
+    player.targetLane = Math.max(
+        0,
+        Math.min(LANE_COUNT - 1, player.targetLane)
+    );
+
+    player.lane = player.targetLane;
+
+}
+
+
+// ==========================================
+// 9. KEYBOARD CONTROLS
+// ==========================================
+
+document.addEventListener("keydown", function(event) {
+
+    if (
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowRight"
+    ) {
+        event.preventDefault();
+    }
+
+    if (event.key === "ArrowLeft") {
+        movePlayer(-1);
+    }
+
+    if (event.key === "ArrowRight") {
+        movePlayer(1);
+    }
+
+    if (event.key === " " || event.key === "Escape") {
+
+        if (state === "running") {
+            pauseGame();
+        }
+        else if (state === "paused") {
+            resumeGame();
+        }
+
+    }
+
+});
+
+
+// ==========================================
+// 10. MOBILE BUTTON CONTROLS
+// ==========================================
+
+document.getElementById("leftBtn").addEventListener(
+    "pointerdown",
+    function(event) {
+        event.preventDefault();
+        movePlayer(-1);
+    }
+);
+
+document.getElementById("rightBtn").addEventListener(
+    "pointerdown",
+    function(event) {
+        event.preventDefault();
+        movePlayer(1);
+    }
+);
+
+
+// ==========================================
+// 11. COLLISION DETECTION
+// ==========================================
+
+function checkCollision(a, b) {
+
+    return (
+
+        Math.abs(a.x - b.x) <
+        (a.width + b.width) * 0.42
+
+        &&
+
+        Math.abs(a.y - b.y) <
+        (a.height + b.height) * 0.40
+
+    );
+
+}
+
+
+// ==========================================
+// 12. UPDATE GAME
+// ==========================================
+
+function update(deltaTime) {
+
+    if (state !== "running") return;
+
+    const dt = Math.min(deltaTime / 1000, 0.04);
+
+    // Increase score with survival time
+    score += dt * 10;
+
+    // Gradually increase speed
+    gameSpeed = 1 + Math.floor(score / 100) * 0.15;
+
+    gameSpeed = Math.min(gameSpeed, 5);
+
+    // Update road animation
+    roadOffset += 250 * gameSpeed * dt;
+
+    roadOffset %= 55;
+
+    // Smooth player movement
+    const targetX = laneCenter(player.targetLane);
+
+    player.x += (targetX - player.x) * Math.min(1, 14 * dt);
+
+    // Spawn enemy cars
+    spawnTimer += deltaTime;
+
+    const spawnInterval = Math.max(
+        480,
+        1250 - score * 2
+    );
+
+    if (spawnTimer >= spawnInterval) {
+
+        spawnEnemy();
+
+        spawnTimer = 0;
+
+    }
+
+    // Update enemy cars
+    for (let i = enemies.length - 1; i >= 0; i--) {
+
+        const enemy = enemies[i];
+
+        enemy.y += (230 * gameSpeed + score * 0.5) * dt;
+
+        // Collision check
+        if (checkCollision(player, enemy)) {
+
+            gameOver();
+
+            return;
+
+        }
+
+        // Enemy passed the player
+        if (enemy.y > H + 100) {
+
+            enemies.splice(i, 1);
+
+            passed++;
+
+            score += 25;
+
+        }
+
+    }
+
+    // Update UI
+    scoreElement.textContent = Math.floor(score);
+
+    speedElement.textContent = gameSpeed.toFixed(1) + "x";
+
+    passedElement.textContent = passed;
+
+}
+
+
+// ==========================================
+// 13. DRAW GAME
+// ==========================================
+
+function drawGame() {
+
+    ctx.clearRect(0, 0, W, H);
+
+    drawRoad();
+
+    // Draw enemy cars
+    enemies.forEach(enemy => {
+
+        drawCar(
+            enemy.x,
+            enemy.y,
+            enemy.width,
+            enemy.height,
+            enemy.color
+        );
+
+    });
+
+    // Draw player car
+    if (player) {
+
+        drawCar(
+            player.x,
+            player.y,
+            player.width,
+            player.height,
+            "#00a8ff",
+            true
+        );
+
+    }
+
+}
+
+
+// ==========================================
+// 14. GAME LOOP
+// ==========================================
+
+function gameLoop(timestamp) {
+
+    const deltaTime = lastTime
+        ? timestamp - lastTime
+        : 16;
+
+    lastTime = timestamp;
+
+    update(deltaTime);
+
+    drawGame();
+
+    animationId = requestAnimationFrame(gameLoop);
+
+}
+
+
+// ==========================================
+// 15. START GAME
+// ==========================================
+
+function startGame() {
+
+    score = 0;
+
+    passed = 0;
+
+    gameSpeed = 1;
+
+    roadOffset = 0;
+
+    spawnTimer = 0;
+
+    enemies = [];
+
+    player = createPlayer();
+
+    scoreElement.textContent = "0";
+
+    speedElement.textContent = "1.0x";
+
+    passedElement.textContent = "0";
+
+    state = "running";
+
+    overlay.classList.add("hidden");
+
+    pauseButton.textContent = "⏸ PAUSE";
+
+    lastTime = performance.now();
+
+}
+
+
+// ==========================================
+// 16. PAUSE GAME
+// ==========================================
+
+function pauseGame() {
+
+    if (state !== "running") return;
+
+    state = "paused";
+
+    overlay.classList.remove("hidden");
+
+    overlayTitle.textContent = "GAME PAUSED";
+
+    overlayText.innerHTML =
+        "Take a break, racer!<br>Your progress is saved.";
+
+    mainButton.textContent = "RESUME GAME";
+
+    pauseButton.textContent = "▶ RESUME";
+
+}
+
+
+function resumeGame() {
+
+    if (state !== "paused") return;
+
+    state = "running";
+
+    overlay.classList.add("hidden");
+
+    pauseButton.textContent = "⏸ PAUSE";
+
+    lastTime = performance.now();
+
+}
+
+
+// ==========================================
+// 17. GAME OVER
+// ==========================================
+
+function gameOver() {
+
+    state = "over";
+
+    overlay.classList.remove("hidden");
+
+    overlayTitle.textContent = "💥 GAME OVER!";
+
+    overlayText.innerHTML = `
+        Great driving!<br><br>
+        🏆 Final Score: <strong>${Math.floor(score)}</strong><br>
+        🚗 Cars Passed: <strong>${passed}</strong><br><br>
+        Can you beat your previous score?
+    `;
+
+    mainButton.textContent = "🔄 PLAY AGAIN";
+
+    pauseButton.textContent = "⏸ PAUSE";
+
+}
+
+
+// ==========================================
+// 18. BUTTON EVENTS
+// ==========================================
+
+mainButton.addEventListener("click", function() {
+
+    if (state === "paused") {
+
+        resumeGame();
+
+    } else {
+
+        startGame();
+
+    }
+
+});
+
+
+pauseButton.addEventListener("click", function() {
+
+    if (state === "running") {
+
+        pauseGame();
+
+    } else if (state === "paused") {
+
+        resumeGame();
+
+    }
+
+});
+
+
+// ==========================================
+// 19. INITIALIZE GAME
+// ==========================================
+
+resizeCanvas();
+
+player = createPlayer();
+
+drawGame();
+
+animationId = requestAnimationFrame(gameLoop);
+
+</script>
+
+</body>
+</html>
